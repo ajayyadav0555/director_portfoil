@@ -11,6 +11,9 @@ import homeRoutes from "./routes/homeRoutes.js";
 import projectRoutes from "./routes/projectRoutes.js";
 const app = express()
 
+
+app.set("trust proxy", 1);
+
 const allowedOrigins = [
     "http://localhost:3000",
     "http://localhost:3001",
