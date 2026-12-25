@@ -1,6 +1,5 @@
 
 import Contact from "../models/Contact.js";
-import { sendEnquiryEmails } from "../utils/mailer.js";
 import { contactValidator } from "../validators/contact.validator.js";
 
 export const createContact = async (req, res) => {
@@ -20,7 +19,6 @@ export const createContact = async (req, res) => {
         console.log("Validation successful");
 
         const contact = await Contact.create(validation.data);
-        sendEnquiryEmails(contact); 
         console.log("Contact saved:", contact._id);
 
 
@@ -41,7 +39,7 @@ export const createContact = async (req, res) => {
         return res.status(500).json({
             success: false,
             message: "Unable to submit your enquiry.",
-             debug: error.message,
+            debug: error.message,
         });
     }
 };
