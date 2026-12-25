@@ -24,6 +24,7 @@ const send = async (message) => {
         signal: AbortSignal.timeout(10000),
     });
     if (!response.ok) throw new Error(`Brevo ${response.status}: ${await response.text()}`);
+
 };
 
 const layout = (content) => `
@@ -67,7 +68,20 @@ const clientEmail = (c) => ({
 });
 
 // Never throws: the enquiry is already saved, so a mail problem is only logged.
+// Never throws: the enquiry is already saved, so a mail problem is only logged.
 export const sendEnquiryEmails = async (contact) => {
+    // Shows only whether each setting exists, never its value
+    console.log("Sending enquiry emails", {
+        key: Boolean(process.env.BREVO_API_KEY),
+        from: Boolean(process.env.MAIL_FROM),
+        owner: Boolean(process.env.OWNER_EMAIL),
+    });
+
     const results = await Promise.allSettled([send(ownerEmail(contact)), send(clientEmail(contact))]);
-    results.filter((r) => r.status === "rejected").forEach((r) => console.error("Enquiry email error:", r.reason.message));
+
+    results.forEach((r, i) => {
+        const who = i === 0 ? "owner" : "client";
+        if (r.status === "fulfilled") console.log(`Email accepted by Brevo: ${who}`);
+        else console.error(`Enquiry email error (${who}):`, r.reason.message);
+    });
 };
