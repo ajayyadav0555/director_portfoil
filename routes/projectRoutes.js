@@ -13,26 +13,29 @@ const router = express.Router();
 const upload = multer({
     storage: multer.memoryStorage(),
     limits: {
-        fileSize: 10 * 1024 * 1024,
+        fileSize: 50 * 1024 * 1024,
         files: 1,
     },
     fileFilter: (req, file, done) => {
-        if (!file.mimetype.startsWith("image/")) {
-            return done(new Error("Only image files are allowed"));
+        if (!/^(image|video)\//.test(file.mimetype)) {
+            return done(new Error("Only images and videos are allowed"));
         }
 
         done(null, true);
     },
-}).single("image");
+}).single("image"); // the frontend sends videos under this name too
 
-const receiveImage = (req, res, next) => {
+const receiveFile = (req, res, next) => {
     upload(req, res, (error) => {
-        if (!error) return next();
+        let message = "";
 
-        const message =
-            error.code === "LIMIT_FILE_SIZE"
-                ? "Image must be less than 5 MB"
-                : error.message;
+        if (error) {
+            message = error.code === "LIMIT_FILE_SIZE" ? "File must be less than 50 MB" : error.message;
+        } else if (req.file?.mimetype.startsWith("image/") && req.file.size > 10 * 1024 * 1024) {
+            message = "Image must be less than 10 MB";
+        }
+
+        if (!message) return next();
 
         return res.status(400).json({
             success: false,
@@ -42,8 +45,8 @@ const receiveImage = (req, res, next) => {
 };
 
 router.get("/", getProjects);
-router.post("/", receiveImage, createProject);
-router.put("/:id", receiveImage, updateProject);
+router.post("/", receiveFile, createProject);
+router.put("/:id", receiveFile, updateProject);
 router.delete("/:id", deleteProject);
 
 export default router;

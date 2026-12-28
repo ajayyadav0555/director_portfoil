@@ -2,19 +2,29 @@ import { randomUUID } from "crypto";
 import cloudinary from "../config/cloudinary.js";
 import Work from "../models/Projects.js";
 
-// Only project images inside this folder can be deleted.
+// Only project files inside this folder can be deleted.
 const canDelete = (publicId) =>
     typeof publicId === "string" &&
     publicId.startsWith("portfolio/projects/");
 
-// Upload image to Cloudinary.
+const IMAGE_LIMIT = 10 * 1024 * 1024;
+const VIDEO_LIMIT = 50 * 1024 * 1024;
+
+// Returns an error message if the file is too big, otherwise "".
+const sizeError = (file) => {
+    const isVideo = file.mimetype.startsWith("video/");
+    if (file.size <= (isVideo ? VIDEO_LIMIT : IMAGE_LIMIT)) return "";
+    return isVideo ? "Video must be less than 50 MB" : "Image must be less than 10 MB";
+};
+
+// Upload image or video to Cloudinary.
 const uploadToCloudinary = async (file) => {
     return new Promise((resolve, reject) => {
         const stream = cloudinary.uploader.upload_stream(
             {
                 folder: "portfolio/projects",
                 public_id: randomUUID(),
-                resource_type: "image",
+                resource_type: file.mimetype.startsWith("video/") ? "video" : "image",
             },
             (error, uploaded) => {
                 if (error) reject(error);
@@ -26,12 +36,13 @@ const uploadToCloudinary = async (file) => {
     });
 };
 
-// Delete image from Cloudinary.
-const destroyImage = async (publicId) => {
+// Delete image or video from Cloudinary.
+// The saved address shows which of the two it is.
+const destroyFile = async (publicId, url = "") => {
     if (!canDelete(publicId)) return;
 
     const result = await cloudinary.uploader.destroy(publicId, {
-        resource_type: "image",
+        resource_type: url.includes("/video/upload/") ? "video" : "image",
         invalidate: true,
     });
 
@@ -120,15 +131,14 @@ export const createProject = async (req, res) => {
         if (!req.file) {
             return res.status(400).json({
                 success: false,
-                message: "Project image is required",
+                message: "Project image or video is required",
             });
         }
 
-        if (req.file.size > 5 * 1024 * 1024) {
-            return res.status(400).json({
-                success: false,
-                message: "Image must be less than 5 MB",
-            });
+        const tooBig = sizeError(req.file);
+
+        if (tooBig) {
+            return res.status(400).json({ success: false, message: tooBig });
         }
 
         uploadedImage = await uploadToCloudinary(req.file);
@@ -153,7 +163,7 @@ export const createProject = async (req, res) => {
         // If MongoDB save fails, clean up the newly uploaded image.
         if (uploadedImage?.public_id) {
             try {
-                await destroyImage(uploadedImage.public_id);
+                await destroyFile(uploadedImage.public_id, uploadedImage.secure_url);
             } catch (deleteError) {
                 console.error("Cloudinary cleanup error:", deleteError);
             }
@@ -202,14 +212,14 @@ export const updateProject = async (req, res) => {
         if (href !== undefined) project.href = href;
 
         const oldPublicId = project.publicId;
+        const oldUrl = project.image;
 
-        // Replace image only when a new file is provided.
+        // Replace the file only when a new file is provided.
         if (req.file) {
-            if (req.file.size > 5 * 1024 * 1024) {
-                return res.status(400).json({
-                    success: false,
-                    message: "Image must be less than 5 MB",
-                });
+            const tooBig = sizeError(req.file);
+
+            if (tooBig) {
+                return res.status(400).json({ success: false, message: tooBig });
             }
 
             uploadedImage = await uploadToCloudinary(req.file);
@@ -228,7 +238,7 @@ export const updateProject = async (req, res) => {
             oldPublicId !== uploadedImage.public_id
         ) {
             try {
-                await destroyImage(oldPublicId);
+                await destroyFile(oldPublicId, oldUrl);
             } catch (deleteError) {
                 console.error("Old project image delete error:", deleteError);
             }
@@ -243,7 +253,7 @@ export const updateProject = async (req, res) => {
         // If update fails, delete the newly uploaded image.
         if (uploadedImage?.public_id) {
             try {
-                await destroyImage(uploadedImage.public_id);
+                await destroyFile(uploadedImage.public_id, uploadedImage.secure_url);
             } catch (deleteError) {
                 console.error("Cloudinary cleanup error:", deleteError);
             }
@@ -277,7 +287,7 @@ export const deleteProject = async (req, res) => {
 
         // Then remove its Cloudinary image.
         try {
-            await destroyImage(project.publicId);
+            await destroyFile(project.publicId, project.image);
         } catch (deleteError) {
             console.error("Project image delete error:", deleteError);
         }
