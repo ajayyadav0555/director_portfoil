@@ -31,8 +31,8 @@ const receiveFile = (req, res, next) => {
 
         if (error) {
             message = error.code === "LIMIT_FILE_SIZE" ? "File must be less than 50 MB" : error.message;
-        } else if (req.file?.mimetype.startsWith("image/") && req.file.size > 10 * 1024 * 1024) {
-            message = "Image must be less than 10 MB";
+        } else if (req.file?.mimetype.startsWith("image/") && req.file.size > 15 * 1024 * 1024) {
+            message = "Image must be less than 15 MB";
         }
 
         if (!message) return next();

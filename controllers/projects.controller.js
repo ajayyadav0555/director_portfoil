@@ -7,14 +7,14 @@ const canDelete = (publicId) =>
     typeof publicId === "string" &&
     publicId.startsWith("portfolio/projects/");
 
-const IMAGE_LIMIT = 10 * 1024 * 1024;
+const IMAGE_LIMIT = 15 * 1024 * 1024;
 const VIDEO_LIMIT = 50 * 1024 * 1024;
 
 // Returns an error message if the file is too big, otherwise "".
 const sizeError = (file) => {
     const isVideo = file.mimetype.startsWith("video/");
     if (file.size <= (isVideo ? VIDEO_LIMIT : IMAGE_LIMIT)) return "";
-    return isVideo ? "Video must be less than 50 MB" : "Image must be less than 10 MB";
+    return isVideo ? "Video must be less than 50 MB" : "Image must be less than 15 MB";
 };
 
 // Upload image or video to Cloudinary.
